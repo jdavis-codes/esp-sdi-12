@@ -333,6 +333,7 @@ static esp_err_t read_response_line(sdi12_bus_t *bus, char *out_buffer, size_t o
     gpio_hold_en(bus->gpio_num);
     rmt_disable(bus->rmt_rx_channel);
     rmt_del_channel(bus->rmt_rx_channel);
+    bus->rmt_rx_channel = NULL;
     set_idle_bus(bus);
 
     return ret;
@@ -443,8 +444,13 @@ static esp_err_t write_cmd(sdi12_bus_t *bus, const char *cmd)
         gpio_hold_en(bus->gpio_num);
         rmt_disable(bus->rmt_tx_channel);
         rmt_del_channel(bus->rmt_tx_channel);
+        bus->rmt_tx_channel = NULL;
 
-        set_idle_bus(bus);
+        // Release the half-duplex line immediately so the sensor can respond.
+        // Do NOT call set_idle_bus() here — driving OUTPUT would overpower
+        // the sensor's half-duplex response on our shared-pin bus.
+        gpio_set_direction(bus->gpio_num, GPIO_MODE_INPUT);
+        gpio_hold_dis(bus->gpio_num);
 
         // gpio_set_level(bus->gpio_num, 0);
     }
